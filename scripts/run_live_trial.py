@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
-import subprocess
+import re
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
@@ -80,12 +83,13 @@ def module_path(module_name: str) -> Path:
 
 
 def filtered_environment(adapter: dict[str, Any], execution_mode: str) -> dict[str, str]:
-    env = {
-        "PYTHONPATH": str(ROOT),
-        "PYTHONUNBUFFERED": "1",
-    }
+    env: dict[str, str] = {}
 
     for name in adapter["credential_env"]:
+        require(
+            re.fullmatch(r"VEX_[A-Z0-9_]+", name) is not None,
+            "Adapter credential names must use the VEX_ namespace.",
+        )
         value = os.environ.get(name)
         if execution_mode == "live":
             require(value is not None and value != "", f"Missing live adapter credential: {name}")
@@ -101,11 +105,29 @@ def validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
         ROOT / "live_trials" / "trial.schema.json",
     )
 
+    if manifest["execution_mode"] == "live":
+        scope = manifest["treatment_scope"]
+        require(
+            scope["baseline_sha256"] != scope["candidate_sha256"],
+            "Live treatment must specify a candidate distinct from its baseline.",
+        )
+
     playbooks = load_yaml(ROOT / "playbooks" / "registry.yaml")["playbooks"]
     require(manifest["playbook"] in playbooks, f"Unknown playbook: {manifest['playbook']}")
 
     case = find_case(manifest["case_id"])
     return case
+
+
+def live_approval_pin(manifest: dict[str, Any]) -> str:
+    """Bind the operator's approval to the complete, validated trial manifest."""
+    try:
+        encoded = json.dumps(
+            manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        ).encode("ascii")
+    except ValueError as exc:
+        raise TrialFailure("Live manifest contains a non-finite value.") from exc
+    return "sha256:" + hashlib.sha256(b"vex-live-trial-v1\0" + encoded).hexdigest()
 
 
 def enforce_adapter_policy(
@@ -126,8 +148,10 @@ def enforce_adapter_policy(
         require(adapter["supports_live"], "Adapter is not approved for live execution.")
         require(not adapter["test_only"], "Test-only adapter cannot run live.")
         require(
-            authorize_live is not None and authorize_live.strip() != "",
-            "Live trial requires explicit per-run operator authorization.",
+            authorize_live is not None
+            and re.fullmatch(r"sha256:[0-9a-f]{64}", authorize_live) is not None
+            and hmac.compare_digest(authorize_live, live_approval_pin(manifest)),
+            "Live trial requires explicit per-run operator authorization for this exact manifest.",
         )
     else:
         require(
@@ -172,12 +196,11 @@ def execute_trial(
 
         context: dict[str, object] = {
             "manifest": manifest,
+            "approved_module": adapter["module"],
             "workspace": str(workspace),
         }
         if adapter["test_only"]:
             context["repo_root"] = str(ROOT)
-        if manifest["execution_mode"] == "live":
-            context["authorization_ref"] = authorize_live
 
         context_path = temp / "context.json"
         output_path = temp / "adapter-output.json"
@@ -187,10 +210,9 @@ def execute_trial(
         )
 
         command = [
-            sys.executable,
+            os.path.abspath(sys.executable),
+            "-I",
             str(ROOT / "scripts" / "live_trial_adapter_worker.py"),
-            "--module",
-            adapter["module"],
             "--context",
             str(context_path),
             "--output",
@@ -198,12 +220,16 @@ def execute_trial(
         ]
 
         try:
-            completed = subprocess.run(
+            # Interpreter, script and CLI switches are fixed; only runner-created
+            # temporary paths follow them. Never execute through a shell.
+            completed = subprocess.run(  # nosec B603
                 command,
                 cwd=workspace,
                 env=filtered_environment(adapter, manifest["execution_mode"]),
-                capture_output=True,
-                text=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                shell=False,
                 check=False,
                 timeout=manifest["budgets"]["timeout_seconds"],
             )
@@ -282,12 +308,27 @@ def execute_trial(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("--authorize-live")
+    invocation = parser.add_mutually_exclusive_group()
+    invocation.add_argument("--authorize-live", help="Operator-approved manifest pin.")
+    invocation.add_argument(
+        "--show-live-pin",
+        action="store_true",
+        help="Review and print a live manifest pin; do not run.",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
     try:
         manifest = load_json(args.manifest)
+        if args.show_live_pin:
+            validate_manifest(manifest)
+            require(manifest["execution_mode"] == "live", "Only live manifests have approval pins.")
+            print(
+                json.dumps(
+                    {"manifest": manifest, "approval_pin": live_approval_pin(manifest)}, indent=2
+                )
+            )
+            return 0
         result = execute_trial(manifest, authorize_live=args.authorize_live)
     except (
         TrialFailure,

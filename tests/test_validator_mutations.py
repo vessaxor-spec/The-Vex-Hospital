@@ -104,6 +104,14 @@ class HospitalMutationTests(unittest.TestCase):
         path = self.work / "live_trials" / "manifests" / "TRIAL-EVAL-001-MOCK.json"
         manifest = json.loads(path.read_text(encoding="utf-8"))
         manifest["execution_mode"] = "live"
+        manifest["treatment_scope"] = {
+            "client_id": "test-client",
+            "baseline_sha256": "a" * 64,
+            "candidate_sha256": "b" * 64,
+            "treatment": "Replace stale label-prefix instruction.",
+            "rollback": "Restore baseline instruction in disposable workspace.",
+            "verification_plan_sha256": "c" * 64,
+        }
         path.write_text(
             json.dumps(manifest, indent=2) + "\n",
             encoding="utf-8",
