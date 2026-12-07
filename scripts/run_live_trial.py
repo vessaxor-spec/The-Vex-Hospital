@@ -8,7 +8,7 @@ import hmac
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
@@ -83,12 +83,13 @@ def module_path(module_name: str) -> Path:
 
 
 def filtered_environment(adapter: dict[str, Any], execution_mode: str) -> dict[str, str]:
-    env = {
-        "PYTHONPATH": str(ROOT),
-        "PYTHONUNBUFFERED": "1",
-    }
+    env: dict[str, str] = {}
 
     for name in adapter["credential_env"]:
+        require(
+            re.fullmatch(r"VEX_[A-Z0-9_]+", name) is not None,
+            "Adapter credential names must use the VEX_ namespace.",
+        )
         value = os.environ.get(name)
         if execution_mode == "live":
             require(value is not None and value != "", f"Missing live adapter credential: {name}")
@@ -195,6 +196,7 @@ def execute_trial(
 
         context: dict[str, object] = {
             "manifest": manifest,
+            "approved_module": adapter["module"],
             "workspace": str(workspace),
         }
         if adapter["test_only"]:
@@ -208,10 +210,9 @@ def execute_trial(
         )
 
         command = [
-            sys.executable,
+            os.path.abspath(sys.executable),
+            "-I",
             str(ROOT / "scripts" / "live_trial_adapter_worker.py"),
-            "--module",
-            adapter["module"],
             "--context",
             str(context_path),
             "--output",
@@ -219,12 +220,16 @@ def execute_trial(
         ]
 
         try:
-            completed = subprocess.run(
+            # Interpreter, script and CLI switches are fixed; only runner-created
+            # temporary paths follow them. Never execute through a shell.
+            completed = subprocess.run(  # nosec B603
                 command,
                 cwd=workspace,
                 env=filtered_environment(adapter, manifest["execution_mode"]),
-                capture_output=True,
-                text=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                shell=False,
                 check=False,
                 timeout=manifest["budgets"]["timeout_seconds"],
             )

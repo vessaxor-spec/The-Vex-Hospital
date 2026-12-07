@@ -37,7 +37,7 @@ A future live adapter must:
 
 Credential values are never stored in trial manifests or the adapter registry.
 
-The runner passes only credential environment variables declared by the selected adapter.
+The runner passes only declared credential variables in the reserved `VEX_` namespace. The worker starts with isolated Python and imports adapters from the trusted repository registry; it does not accept a module name or command on its command line.
 
 Unrelated host environment variables are not forwarded to the adapter subprocess.
 

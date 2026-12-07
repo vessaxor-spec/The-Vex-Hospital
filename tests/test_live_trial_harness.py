@@ -166,6 +166,11 @@ class LiveTrialHarnessTests(unittest.TestCase):
         self.assertEqual(env["VEX_ALLOWED_SECRET"], "allowed-value")
         self.assertNotIn("VEX_UNRELATED_SECRET", env)
 
+    def test_adapter_cannot_inherit_interpreter_configuration(self):
+        for name in ("PATH", "PYTHONPATH", "LD_PRELOAD"):
+            with self.subTest(name=name), self.assertRaisesRegex(TrialFailure, "VEX_ namespace"):
+                filtered_environment({"credential_env": [name]}, "mock")
+
     def test_missing_declared_live_credential_fails(self):
         adapter = {
             "credential_env": ["VEX_REQUIRED_SECRET"],
