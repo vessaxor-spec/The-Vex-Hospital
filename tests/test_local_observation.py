@@ -33,7 +33,7 @@ def pack(data: dict[str, Any]) -> tuple[bytes, str]:
     return raw, hashlib.sha256(raw).hexdigest()
 
 
-def test_only_emits_runtime_observation():
+def test_only_emits_runtime_observation() -> None:
     evidence = verify_observation(*pack(fixture()))
     assert evidence["kind"] == "runtime_observation"
     assert evidence["result"] == "observed"
@@ -51,12 +51,12 @@ def test_only_emits_runtime_observation():
         ("qualification", "granted"),
     ],
 )
-def test_refuses_bad_evidence_even_with_matching_hash(key: str, changed: object):
+def test_refuses_bad_evidence_even_with_matching_hash(key: str, changed: object) -> None:
     with pytest.raises(ValueError, match="(?i)rehearsal|observations"):
         verify_observation(*pack({**fixture(), key: changed, "status": "PASS"}))
 
 
-def test_refuses_modified_bytes():
+def test_refuses_modified_bytes() -> None:
     raw, pin = pack(fixture())
     with pytest.raises(ValueError, match="digest"):
         verify_observation(raw + b"\n", pin)

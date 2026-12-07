@@ -26,8 +26,8 @@ class RecoveryRehearsalTests(unittest.TestCase):
             patch.object(pilot.subprocess, "run") as worker,
         ):
             report = pilot.run(18761, "fixture")
-        self.assertEqual(report["status"], "BLOCKED_INCONCLUSIVE_BASELINE")
-        self.assertNotIn("candidate_instruction_sha256", report)
+        assert report["status"] == "BLOCKED_INCONCLUSIVE_BASELINE"
+        assert "candidate_instruction_sha256" not in report
         worker.assert_not_called()
 
     def test_holds_when_verifier_reports_regression_and_rolls_back(self) -> None:
@@ -54,12 +54,12 @@ class RecoveryRehearsalTests(unittest.TestCase):
             ),
         ):
             report = pilot.run(18761, "fixture")
-        self.assertEqual(report["status"], "BLOCKED_HELDOUT_CHECK")
-        self.assertTrue(report["rollback_verified"])
-        self.assertEqual(report["qualification"], "not_granted")
+        assert report["status"] == "BLOCKED_HELDOUT_CHECK"
+        assert report["rollback_verified"]
+        assert report["qualification"] == "not_granted"
 
     def test_empty_check_does_not_pass(self) -> None:
-        self.assertFalse(pilot.check({}, "READY"))
+        assert not pilot.check({}, "READY")
 
 
 if __name__ == "__main__":
