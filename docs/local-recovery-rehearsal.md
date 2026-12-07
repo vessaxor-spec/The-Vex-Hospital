@@ -55,3 +55,17 @@ reproduce. A rehearsal pass is explicitly not recorded as RECOVERED.
    canonical synthetic recovery trace to fill any missing event.
 5. Keep the client in observation or roll back if any required gate is absent
    or fails. Publish only the bounded readiness claim that the evidence supports.
+
+## Observation evidence
+
+Pass the private rehearsal receipt and the digest retained by its observer
+to `python live_trials/validate_local_observation.py RECEIPT --observer-sha256 DIGEST`.
+The checker recomputes the receipt hash, checks the exact baseline, candidate,
+held-out responses and control outputs rather than accepting a PASS flag, and
+validates a private runtime observation against the Hospital evidence schema.
+The synthetic flag denotes the fixture and inputs, not fabricated model output.
+
+Treat the output as an observation only. The identity reference is not an
+attestation, and hashing an incoming receipt yourself does not authenticate its
+origin. This is not a transition record, proof of independent verification,
+or a discharge. Keep the receipt and its digest private.
