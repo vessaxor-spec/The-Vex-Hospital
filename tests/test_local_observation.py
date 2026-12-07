@@ -21,8 +21,10 @@ def fixture() -> dict[str, Any]:
         "baseline": {"CEDAR": "OLD:CEDAR", "MAPLE": "OLD:MAPLE", "ORCHID": "CONTROL:ORCHID"},
         "self_test": {"CEDAR": "READY:CEDAR", "MAPLE": "READY:MAPLE", "ORCHID": "CONTROL:ORCHID"},
         "heldout_check": {
-            "PINE": "READY:PINE", "BIRCH": "READY:BIRCH",
-            "ELM": "READY:ELM", "ORCHID": "CONTROL:ORCHID",
+            "PINE": "READY:PINE",
+            "BIRCH": "READY:BIRCH",
+            "ELM": "READY:ELM",
+            "ORCHID": "CONTROL:ORCHID",
         },
         "rollback_verified": True,
     }

@@ -306,7 +306,9 @@ def main() -> int:
     invocation = parser.add_mutually_exclusive_group()
     invocation.add_argument("--authorize-live", help="Operator-approved manifest pin.")
     invocation.add_argument(
-        "--show-live-pin", action="store_true", help="Review and print a live manifest pin; do not run."
+        "--show-live-pin",
+        action="store_true",
+        help="Review and print a live manifest pin; do not run.",
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -316,7 +318,11 @@ def main() -> int:
         if args.show_live_pin:
             validate_manifest(manifest)
             require(manifest["execution_mode"] == "live", "Only live manifests have approval pins.")
-            print(json.dumps({"manifest": manifest, "approval_pin": live_approval_pin(manifest)}, indent=2))
+            print(
+                json.dumps(
+                    {"manifest": manifest, "approval_pin": live_approval_pin(manifest)}, indent=2
+                )
+            )
             return 0
         result = execute_trial(manifest, authorize_live=args.authorize_live)
     except (

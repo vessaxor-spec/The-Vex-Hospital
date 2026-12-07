@@ -113,7 +113,10 @@ class LiveTrialHarnessTests(unittest.TestCase):
             ("verification_plan_sha256", "e" * 64),
         ):
             with self.subTest(key=key):
-                altered = {**manifest, "treatment_scope": {**manifest["treatment_scope"], key: changed}}
+                altered = {
+                    **manifest,
+                    "treatment_scope": {**manifest["treatment_scope"], key: changed},
+                }
                 with self.assertRaisesRegex(TrialFailure, "exact manifest"):
                     enforce_adapter_policy(altered, adapter, authorize_live=pin)
         manifest["budgets"]["max_requests"] += 1
