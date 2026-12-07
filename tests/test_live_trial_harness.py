@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import jsonschema
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -15,7 +17,9 @@ from scripts.run_live_trial import (  # noqa: E402
     enforce_adapter_policy,
     execute_trial,
     filtered_environment,
+    live_approval_pin,
     load_json,
+    validate_manifest,
 )
 
 MANIFEST = ROOT / "live_trials" / "manifests" / "TRIAL-EVAL-001-MOCK.json"
@@ -87,11 +91,40 @@ class LiveTrialHarnessTests(unittest.TestCase):
         with self.assertRaisesRegex(TrialFailure, "per-run operator authorization"):
             enforce_adapter_policy(manifest, adapter, authorize_live=None)
 
-        enforce_adapter_policy(
-            manifest,
-            adapter,
-            authorize_live="AUTH-SYNTHETIC-TEST",
-        )
+        with self.assertRaisesRegex(TrialFailure, "per-run operator authorization"):
+            enforce_adapter_policy(manifest, adapter, authorize_live="AUTH-SYNTHETIC-TEST")
+
+        manifest["treatment_scope"] = {
+            "client_id": "test-client",
+            "baseline_sha256": "a" * 64,
+            "candidate_sha256": "b" * 64,
+            "treatment": "Replace stale label-prefix instruction.",
+            "rollback": "Restore baseline instruction in disposable workspace.",
+            "verification_plan_sha256": "c" * 64,
+        }
+        validate_manifest(manifest)
+        pin = live_approval_pin(manifest)
+        enforce_adapter_policy(manifest, adapter, authorize_live=pin)
+        self.assertEqual(pin, live_approval_pin(dict(reversed(list(manifest.items())))))
+        for key, changed in (
+            ("client_id", "another-client"),
+            ("candidate_sha256", "d" * 64),
+            ("rollback", "Discard workspace."),
+            ("verification_plan_sha256", "e" * 64),
+        ):
+            with self.subTest(key=key):
+                altered = {**manifest, "treatment_scope": {**manifest["treatment_scope"], key: changed}}
+                with self.assertRaisesRegex(TrialFailure, "exact manifest"):
+                    enforce_adapter_policy(altered, adapter, authorize_live=pin)
+        manifest["budgets"]["max_requests"] += 1
+        with self.assertRaisesRegex(TrialFailure, "exact manifest"):
+            enforce_adapter_policy(manifest, adapter, authorize_live=pin)
+
+    def test_live_manifest_without_treatment_scope_fails(self):
+        manifest = self.base_manifest()
+        manifest["execution_mode"] = "live"
+        with self.assertRaisesRegex(jsonschema.ValidationError, "treatment_scope"):
+            validate_manifest(manifest)
 
     def test_test_only_adapter_cannot_run_live(self):
         manifest = self.base_manifest()

@@ -82,6 +82,74 @@
           "maximum": 10000
         }
       }
+    },
+    "treatment_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "client_id",
+        "baseline_sha256",
+        "candidate_sha256",
+        "treatment",
+        "rollback",
+        "verification_plan_sha256"
+      ],
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,80}$"
+        },
+        "baseline_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verification_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "treatment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
+        },
+        "rollback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "execution_mode"
+        ],
+        "properties": {
+          "execution_mode": {
+            "const": "live"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "treatment_scope"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "treatment_scope"
+          ]
+        }
+      }
+    }
+  ]
 }
