@@ -29,6 +29,8 @@ jobs:
             api.github.com:443
             github.com:443
             registry.npmjs.org:443
+            nodejs.org:443
+            release-assets.githubusercontent.com:443
             registry.yarnpkg.com:443
 
       - name: Checkout repository
@@ -40,16 +42,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          node-version: "22"
+          node-version: "26.14.0"
           cache: npm
 
-      - name: Install commitlint
+      - name: Install and verify pinned release tools
         run: |
-          npm ci --prefer-offline --no-audit --ignore-scripts 2>/dev/null || \
-          npm install -g @commitlint/cli@19.3.0 @commitlint/config-conventional@19.2.2 --ignore-scripts
-
-      - name: Validate commitlint config
-        run: npx commitlint --help > /dev/null
+          npm ci --legacy-peer-deps --ignore-scripts --no-audit
+          npm run test:release
+          npx --no-install commitlint --help > /dev/null
 
       # Check only incoming commits. Legacy history predates the conventional-commit policy.
       - name: Lint incoming commits
@@ -65,7 +65,7 @@ jobs:
           fi
           git cat-file -e "$BASE_SHA^{commit}"
           git cat-file -e "$HEAD_SHA^{commit}"
-          npx commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
+          npx --no-install commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
 
       - name: Report lint results
         if: always()
@@ -97,11 +97,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          node-version: "22"
+          node-version: "26.14.0"
           cache: npm
 
       - name: Install commitlint
-        run: npm ci --prefer-offline --no-audit --ignore-scripts 2>/dev/null || npm install -g @commitlint/cli@19.3.0 @commitlint/config-conventional@19.2.2 --ignore-scripts
+        run: npm ci --legacy-peer-deps --ignore-scripts --no-audit
 
       - name: Check PR title
         env:
@@ -121,7 +121,7 @@ jobs:
         run: |
           git cat-file -e "$BASE_SHA^{commit}"
           git cat-file -e "$HEAD_SHA^{commit}"
-          npx commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
+          npx --no-install commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
 
       - name: Add PR label if conventional
         if: success()

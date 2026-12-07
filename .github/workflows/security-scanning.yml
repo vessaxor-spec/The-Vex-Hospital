@@ -215,7 +215,7 @@ jobs:
       - name: Run npm audit
         id: npm_audit
         run: |
-          npm audit --json --audit-level=high > npm-audit.json
+          npm audit --legacy-peer-deps --json --audit-level=high > npm-audit.json
         continue-on-error: true
 
       - name: Retain npm-audit JSON report
