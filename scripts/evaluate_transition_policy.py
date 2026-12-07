@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,15 +24,15 @@ class MissingFact(PolicyFailure):
         self.fact = fact
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def evaluate_expression(expression, facts):
+def evaluate_expression(expression: dict[str, Any], facts: Mapping[str, object]) -> bool:
     if "fact" in expression:
         fact = expression["fact"]
         if fact not in facts:
@@ -42,10 +43,7 @@ def evaluate_expression(expression, facts):
         return value is expression["equals"]
 
     if "all" in expression:
-        for item in expression["all"]:
-            if not evaluate_expression(item, facts):
-                return False
-        return True
+        return all(evaluate_expression(item, facts) for item in expression["all"])
 
     if "any" in expression:
         missing = []
@@ -68,7 +66,7 @@ def evaluate_expression(expression, facts):
     raise PolicyFailure("Unknown condition expression.")
 
 
-def transition_conditions(protocol, source: str, target: str):
+def transition_conditions(protocol: dict[str, Any], source: str, target: str) -> list[str]:
     conditions = []
 
     if source in protocol["states"]:
@@ -87,7 +85,9 @@ def transition_conditions(protocol, source: str, target: str):
     return conditions
 
 
-def evaluate_transition(source: str, target: str, facts: dict):
+def evaluate_transition(
+    source: str, target: str, facts: Mapping[str, object]
+) -> tuple[bool, list[str]]:
     protocol = load_yaml(ROOT / "protocol" / "protocol.yaml")
     registry = load_json(ROOT / "protocol" / "conditions.json")
 
@@ -126,7 +126,13 @@ def evaluate_transition(source: str, target: str, facts: dict):
     return False, [condition_id for condition_id, _ in evaluated]
 
 
-def main():
+def validate_fact_payload(facts: object) -> dict[str, object]:
+    if not isinstance(facts, dict):
+        raise PolicyFailure("Facts payload must be a JSON object.")
+    return cast(dict[str, object], facts)
+
+
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--from", dest="source", required=True)
     parser.add_argument("--to", dest="target", required=True)
@@ -134,9 +140,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        facts = load_json(args.facts)
-        if not isinstance(facts, dict):
-            raise PolicyFailure("Facts payload must be a JSON object.")
+        facts = validate_fact_payload(load_json(args.facts))
 
         allowed, matched = evaluate_transition(args.source, args.target, facts)
     except (PolicyFailure, json.JSONDecodeError, yaml.YAMLError) as exc:

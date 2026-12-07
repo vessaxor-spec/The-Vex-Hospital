@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -24,7 +23,7 @@ class PrivacyScannerTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_validator(self):
+    def run_validator(self) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(self.work / "scripts" / "validate_hospital.py")],
             cwd=self.work,
@@ -33,7 +32,7 @@ class PrivacyScannerTests(unittest.TestCase):
             check=False,
         )
 
-    def assert_fails(self, fragment):
+    def assert_fails(self, fragment: str) -> None:
         result = self.run_validator()
         self.assertNotEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn(fragment, result.stdout + result.stderr)
@@ -51,10 +50,7 @@ class PrivacyScannerTests(unittest.TestCase):
         value = "super" + "secret" + "value123456789"
         path = self.work / "README.md"
         path.write_text(
-            path.read_text(encoding="utf-8")
-            + "\napi_key="
-            + value
-            + "\n",
+            path.read_text(encoding="utf-8") + "\napi_key=" + value + "\n",
             encoding="utf-8",
         )
         self.assert_fails("generic_secret_assignment")

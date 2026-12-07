@@ -4,13 +4,13 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "scripts" / "evaluate_transition_policy.py"
 
 spec = importlib.util.spec_from_file_location("transition_policy", MODULE_PATH)
+if spec is None or spec.loader is None:
+    raise ImportError(f"Cannot load transition policy from {MODULE_PATH}")
 transition_policy = importlib.util.module_from_spec(spec)
-assert spec.loader is not None
 spec.loader.exec_module(transition_policy)
 
 
@@ -91,7 +91,9 @@ class TransitionPolicyTests(unittest.TestCase):
             },
         )
         self.assertTrue(allowed)
-        self.assertEqual(matched, ["nonwaivable_safety_or_authority_condition_prevents_continuation"])
+        self.assertEqual(
+            matched, ["nonwaivable_safety_or_authority_condition_prevents_continuation"]
+        )
 
     def test_retry_requires_all_compound_facts(self):
         allowed, _ = transition_policy.evaluate_transition(

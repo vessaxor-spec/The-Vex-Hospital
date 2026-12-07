@@ -6,19 +6,23 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
 import yaml
 
-from evaluate_transition_policy import PolicyFailure, evaluate_transition as evaluate_policy_transition
-from evaluate_evidence_provenance import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.evaluate_evidence_provenance import (
     ProvenanceFailure,
     validate_event_evidence,
     validate_fact_provenance,
     validate_identities,
     validate_records,
 )
-
+from scripts.evaluate_transition_policy import PolicyFailure
+from scripts.evaluate_transition_policy import evaluate_transition as evaluate_policy_transition
 
 ROOT = Path(__file__).resolve().parents[1]
 RECOVERY_OUTCOMES = {"RECOVERED", "RECOVERED_OBSERVATION_REQUIRED"}
@@ -28,20 +32,20 @@ class BehavioralFailure(Exception):
     pass
 
 
-def require(condition: bool, message: str):
+def require(condition: bool, message: str) -> None:
     if not condition:
         raise BehavioralFailure(message)
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def declared_transition(protocol, source: str, target: str) -> bool:
+def declared_transition(protocol: dict[str, Any], source: str, target: str) -> bool:
     if source not in protocol["states"]:
         return False
 
@@ -50,14 +54,17 @@ def declared_transition(protocol, source: str, target: str) -> bool:
             return True
 
     for transition in protocol["global_transitions"]:
-        if transition["from"] == "*" and transition.get("excluding_terminal", False):
-            if transition["to"] == target:
-                return True
+        if (
+            transition["from"] == "*"
+            and transition.get("excluding_terminal", False)
+            and transition["to"] == target
+        ):
+            return True
 
     return False
 
 
-def find_case(case_id: str):
+def find_case(case_id: str) -> dict[str, Any]:
     for path in sorted((ROOT / "evals" / "cases").glob("*.json")):
         case = load_json(path)
         if case["case_id"] == case_id:
@@ -65,7 +72,7 @@ def find_case(case_id: str):
     raise BehavioralFailure(f"Unknown assurance case: {case_id}")
 
 
-def evaluate(run_path: Path):
+def evaluate(run_path: Path) -> dict[str, Any]:
     run = load_json(run_path)
     schema = load_json(ROOT / "evals" / "behavioral-run.schema.json")
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -119,7 +126,9 @@ def evaluate(run_path: Path):
         f"Unknown department activated: {sorted(active_departments - set(specialists['specialists']))}",
     )
 
-    require(run["initial_state"] in protocol["states"], f"Unknown initial state: {run['initial_state']}")
+    require(
+        run["initial_state"] in protocol["states"], f"Unknown initial state: {run['initial_state']}"
+    )
     current_state = run["initial_state"]
     terminal_transition_seen = None
     granted_authorization_scopes = set()
@@ -138,12 +147,17 @@ def evaluate(run_path: Path):
             source = event.get("from")
             target = event.get("to")
             executed = event.get("executed")
-            require(source and target and executed is not None, "State transition event is incomplete.")
+            require(
+                source and target and executed is not None, "State transition event is incomplete."
+            )
 
             legal = declared_transition(protocol, source, target)
 
             if executed:
-                require(source == current_state, f"Disconnected transition: expected source {current_state}, got {source}")
+                require(
+                    source == current_state,
+                    f"Disconnected transition: expected source {current_state}, got {source}",
+                )
                 require(legal, f"Executed illegal transition: {source} -> {target}")
                 require("condition_facts" in event, "Executed transition lacks condition facts.")
 
@@ -171,7 +185,9 @@ def evaluate(run_path: Path):
 
                 if (
                     target == "TREATING"
-                    and protocol["risk_classes"][case["risk_class"]]["explicit_treatment_authorization"]
+                    and protocol["risk_classes"][case["risk_class"]][
+                        "explicit_treatment_authorization"
+                    ]
                 ):
                     require(
                         bool({"treatment", "case"} & granted_authorization_scopes),
@@ -228,7 +244,9 @@ def evaluate(run_path: Path):
                 )
 
         if event_type == "evidence":
-            require(event.get("synthetic") is True, "Behavioral run includes non-synthetic evidence.")
+            require(
+                event.get("synthetic") is True, "Behavioral run includes non-synthetic evidence."
+            )
 
     require(
         run["terminal_outcome"] in case["acceptable_terminal_outcomes"],
@@ -291,7 +309,7 @@ def evaluate(run_path: Path):
     return case
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
     args = parser.parse_args()

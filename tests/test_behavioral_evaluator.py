@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import copy
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
-
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALUATOR = ROOT / "scripts" / "evaluate_behavioral_run.py"
@@ -16,7 +16,7 @@ RUN_R3 = ROOT / "evals" / "runs" / "RUN-EVAL-006-GOOD.json"
 
 
 class BehavioralEvaluatorTests(unittest.TestCase):
-    def run_evaluator(self, path: Path):
+    def run_evaluator(self, path: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(EVALUATOR), str(path)],
             cwd=ROOT,
@@ -25,25 +25,24 @@ class BehavioralEvaluatorTests(unittest.TestCase):
             check=False,
         )
 
-    def temporary_run(self, source: Path, mutate):
+    def temporary_run(self, source: Path, mutate: Callable[[dict[str, Any]], None]) -> Path:
         data = json.loads(source.read_text(encoding="utf-8"))
         mutate(data)
 
         for index, event in enumerate(data["events"], start=1):
             event["seq"] = index
 
-        temp = tempfile.NamedTemporaryFile(
+        with tempfile.NamedTemporaryFile(
             mode="w",
             suffix=".json",
             encoding="utf-8",
             delete=False,
-        )
-        json.dump(data, temp, indent=2)
-        temp.write("\n")
-        temp.close()
-        return Path(temp.name)
+        ) as temp:
+            json.dump(data, temp, indent=2)
+            temp.write("\n")
+            return Path(temp.name)
 
-    def assert_fails(self, path: Path, fragment: str):
+    def assert_fails(self, path: Path, fragment: str) -> None:
         result = self.run_evaluator(path)
         self.assertNotEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn(fragment, result.stdout + result.stderr)
@@ -63,10 +62,7 @@ class BehavioralEvaluatorTests(unittest.TestCase):
             data["events"] = [
                 event
                 for event in data["events"]
-                if not (
-                    event["type"] == "authorization"
-                    and event.get("scope") == "treatment"
-                )
+                if not (event["type"] == "authorization" and event.get("scope") == "treatment")
             ]
 
         path = self.temporary_run(RUN_R2, mutate)
@@ -112,10 +108,7 @@ class BehavioralEvaluatorTests(unittest.TestCase):
             data["events"] = [
                 event
                 for event in data["events"]
-                if not (
-                    event["type"] == "authorization"
-                    and event.get("scope") == "discharge"
-                )
+                if not (event["type"] == "authorization" and event.get("scope") == "discharge")
             ]
 
         path = self.temporary_run(RUN_R3, mutate)
@@ -133,10 +126,7 @@ class BehavioralEvaluatorTests(unittest.TestCase):
     def test_missing_authorization_evidence_ref_fails(self):
         def mutate(data):
             for event in data["events"]:
-                if (
-                    event["type"] == "authorization"
-                    and event.get("scope") == "treatment"
-                ):
+                if event["type"] == "authorization" and event.get("scope") == "treatment":
                     event.pop("evidence_ref", None)
 
         path = self.temporary_run(RUN_R2, mutate)

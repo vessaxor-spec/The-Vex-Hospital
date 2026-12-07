@@ -11,17 +11,18 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS_DIR = ROOT / "protocol" / "conditions"
 OUTPUT_PATH = ROOT / "protocol" / "conditions.json"
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def main():
+def main() -> int:
     # Load facts
     facts_path = CONDITIONS_DIR / "facts.json"
     if not facts_path.exists():
@@ -55,7 +56,9 @@ def main():
 
     # Write output
     OUTPUT_PATH.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
-    print(f"Built {OUTPUT_PATH} with {len(all_conditions)} conditions from {len(module_files)-1} modules")
+    print(
+        f"Built {OUTPUT_PATH} with {len(all_conditions)} conditions from {len(module_files) - 1} modules"
+    )
 
     return 0
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,11 +16,11 @@ class ProvenanceFailure(Exception):
     pass
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def require(condition: bool, message: str):
+def require(condition: bool, message: str) -> None:
     if not condition:
         raise ProvenanceFailure(message)
 
@@ -30,7 +30,9 @@ def sha256_text(value: str) -> str:
     return f"sha256:{digest}"
 
 
-def validate_identities(identities: list[dict], public_synthetic: bool = False):
+def validate_identities(
+    identities: list[dict[str, Any]], public_synthetic: bool = False
+) -> dict[str, dict[str, Any]]:
     schema = load_json(ROOT / "identity" / "identity-attestation.schema.json")
     jsonschema.Draft202012Validator.check_schema(schema)
 
@@ -72,7 +74,7 @@ def validate_identities(identities: list[dict], public_synthetic: bool = False):
     return index
 
 
-def validate_integrity(record: dict, public_synthetic: bool = False):
+def validate_integrity(record: dict[str, Any], public_synthetic: bool = False) -> None:
     integrity = record["integrity"]
     payload = integrity.get("synthetic_payload")
 
@@ -106,10 +108,10 @@ def validate_integrity(record: dict, public_synthetic: bool = False):
 
 
 def validate_records(
-    records: list[dict],
-    identity_index: dict,
+    records: list[dict[str, Any]],
+    identity_index: dict[str, dict[str, Any]],
     public_synthetic: bool = False,
-):
+) -> dict[str, dict[str, Any]]:
     schema = load_json(ROOT / "evidence" / "evidence-record.schema.json")
     jsonschema.Draft202012Validator.check_schema(schema)
 
@@ -147,10 +149,10 @@ def validate_records(
 
 
 def validate_fact_provenance(
-    facts: dict,
-    fact_evidence: dict,
-    evidence_index: dict,
-):
+    facts: dict[str, Any],
+    fact_evidence: dict[str, Any],
+    evidence_index: dict[str, dict[str, Any]],
+) -> None:
     policy = load_json(ROOT / "evidence" / "fact-provenance.json")
     policy_schema = load_json(ROOT / "evidence" / "fact-provenance.schema.json")
     jsonschema.Draft202012Validator.check_schema(policy_schema)
@@ -191,18 +193,22 @@ def validate_fact_provenance(
             )
 
 
-def validate_event_evidence(event: dict, evidence_index: dict, identity_index: dict):
+def validate_event_evidence(
+    event: dict[str, Any],
+    evidence_index: dict[str, dict[str, Any]],
+    identity_index: dict[str, dict[str, Any]],
+) -> None:
     event_type = event["type"]
 
     if event_type == "authorization" and event.get("status") == "granted":
         evidence_id = event.get("evidence_ref")
-        require(evidence_id, "Granted authorization event lacks evidence_ref.")
+        require(bool(evidence_id), "Granted authorization event lacks evidence_ref.")
         require(
             evidence_id in evidence_index,
             f"Unknown authorization evidence reference: {evidence_id}",
         )
 
-        record = evidence_index[evidence_id]
+        record = evidence_index[cast(str, evidence_id)]
         require(record["kind"] == "authorization", "Authorization event evidence has wrong kind.")
         require(record["result"] == "granted", "Authorization event evidence is not granted.")
         require(
@@ -230,14 +236,14 @@ def validate_event_evidence(event: dict, evidence_index: dict, identity_index: d
 
         require(mode in expected, "Unknown verification mode for evidence provenance.")
         evidence_id = event.get("evidence_ref")
-        require(evidence_id, f"{mode} verification PASS lacks evidence_ref.")
+        require(bool(evidence_id), f"{mode} verification PASS lacks evidence_ref.")
         require(
             evidence_id in evidence_index,
             f"Unknown verification evidence reference: {evidence_id}",
         )
 
-        record = evidence_index[evidence_id]
-        kind, roles = expected[mode]
+        record = evidence_index[cast(str, evidence_id)]
+        kind, roles = expected[cast(str, mode)]
         require(record["kind"] == kind, f"{mode} verification evidence has wrong kind.")
         require(
             record["producer_role"] in roles,
@@ -246,7 +252,7 @@ def validate_event_evidence(event: dict, evidence_index: dict, identity_index: d
         require(record["result"] == "pass", f"{mode} verification evidence is not PASS.")
 
         identity_ref = event.get("verifier_identity_ref")
-        require(identity_ref, f"{mode} verification PASS lacks verifier_identity_ref.")
+        require(bool(identity_ref), f"{mode} verification PASS lacks verifier_identity_ref.")
         require(
             identity_ref in identity_index,
             f"{mode} verification references unknown verifier identity.",

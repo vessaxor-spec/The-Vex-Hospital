@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 import unittest
 from pathlib import Path
-import sys
-
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_evidence_provenance import (  # noqa: E402
+from scripts.evaluate_evidence_provenance import (  # noqa: E402
     ProvenanceFailure,
     validate_fact_provenance,
     validate_identities,
@@ -17,8 +17,10 @@ from evaluate_evidence_provenance import (  # noqa: E402
 )
 
 
-def identity(identity_id, role, kind, session_ref=None):
-    item = {
+def identity(
+    identity_id: str, role: str, kind: str, session_ref: str | None = None
+) -> dict[str, Any]:
+    item: dict[str, Any] = {
         "identity_id": identity_id,
         "identity_kind": kind,
         "role": role,
@@ -34,16 +36,16 @@ def identity(identity_id, role, kind, session_ref=None):
 
 
 def evidence(
-    evidence_id,
-    kind,
-    role,
-    result,
-    identity_ref,
+    evidence_id: str,
+    kind: str,
+    role: str,
+    result: str,
+    identity_ref: str,
     *,
-    fresh_context=None,
-):
+    fresh_context: bool | None = None,
+) -> dict[str, Any]:
     payload = f"{evidence_id}|{kind}|{role}|{result}"
-    item = {
+    item: dict[str, Any] = {
         "evidence_id": evidence_id,
         "kind": kind,
         "producer_role": role,
