@@ -5,7 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALUATOR = ROOT / "scripts" / "evaluate_behavioral_run.py"
@@ -14,7 +16,7 @@ RUN_R3 = ROOT / "evals" / "runs" / "RUN-EVAL-006-GOOD.json"
 
 
 class BehavioralEvaluatorTests(unittest.TestCase):
-    def run_evaluator(self, path: Path):
+    def run_evaluator(self, path: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(EVALUATOR), str(path)],
             cwd=ROOT,
@@ -23,7 +25,7 @@ class BehavioralEvaluatorTests(unittest.TestCase):
             check=False,
         )
 
-    def temporary_run(self, source: Path, mutate):
+    def temporary_run(self, source: Path, mutate: Callable[[dict[str, Any]], None]) -> Path:
         data = json.loads(source.read_text(encoding="utf-8"))
         mutate(data)
 
@@ -40,7 +42,7 @@ class BehavioralEvaluatorTests(unittest.TestCase):
             temp.write("\n")
             return Path(temp.name)
 
-    def assert_fails(self, path: Path, fragment: str):
+    def assert_fails(self, path: Path, fragment: str) -> None:
         result = self.run_evaluator(path)
         self.assertNotEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn(fragment, result.stdout + result.stderr)

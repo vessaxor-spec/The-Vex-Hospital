@@ -4,12 +4,13 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from run_live_trial import (  # noqa: E402
+from scripts.run_live_trial import (  # noqa: E402
     TrialFailure,
     enforce_adapter_policy,
     execute_trial,
@@ -21,7 +22,7 @@ MANIFEST = ROOT / "live_trials" / "manifests" / "TRIAL-EVAL-001-MOCK.json"
 
 
 class LiveTrialHarnessTests(unittest.TestCase):
-    def base_manifest(self):
+    def base_manifest(self) -> dict[str, Any]:
         return load_json(MANIFEST)
 
     def test_mock_trial_passes_existing_hospital_evaluator(self):

@@ -18,11 +18,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_markdown(path: Path):
+def load_markdown(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def check_doc_references(doc_text: str, doc_name: str):
+def check_doc_references(doc_text: str, doc_name: str) -> list[str]:
     """Check that document references protocol and key concepts."""
     issues = []
 
@@ -44,7 +44,7 @@ def check_doc_references(doc_text: str, doc_name: str):
     return issues
 
 
-def check_invariants_consistency(doc_text: str, doc_name: str):
+def check_invariants_consistency(doc_text: str, doc_name: str) -> list[str]:
     """Check that document doesn't contradict protocol invariants."""
     issues = []
 
@@ -69,7 +69,7 @@ def check_invariants_consistency(doc_text: str, doc_name: str):
     return issues
 
 
-def main():
+def main() -> int:
     hospital_md = load_markdown(ROOT / "HOSPITAL.md")
     clinical_md = load_markdown(ROOT / "CLINICAL.md")
 

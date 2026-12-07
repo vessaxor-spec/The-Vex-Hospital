@@ -6,10 +6,15 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
 import yaml
-from evaluate_behavioral_run import evaluate as evaluate_behavioral_run
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.evaluate_behavioral_run import evaluate as evaluate_behavioral_run
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,34 +26,34 @@ class ValidationFailure(Exception):
     pass
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def require(condition: bool, message: str):
+def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValidationFailure(message)
 
 
-def validate_json_schema(instance_path: Path, schema_path: Path):
+def validate_json_schema(instance_path: Path, schema_path: Path) -> None:
     instance = load_json(instance_path)
     schema = load_json(schema_path)
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(instance=instance, schema=schema)
 
 
-def validate_yaml_schema(instance_path: Path, schema_path: Path):
+def validate_yaml_schema(instance_path: Path, schema_path: Path) -> None:
     instance = load_yaml(instance_path)
     schema = load_json(schema_path)
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(instance=instance, schema=schema)
 
 
-def validate_protocol():
+def validate_protocol() -> dict[str, Any]:
     protocol_path = ROOT / "protocol" / "protocol.yaml"
     schema_path = ROOT / "protocol" / "protocol.schema.json"
     validate_yaml_schema(protocol_path, schema_path)
@@ -57,8 +62,8 @@ def validate_protocol():
     states = set(protocol["states"])
     outcomes = set(protocol["terminal_outcomes"])
 
-    require(states, "Protocol has no nonterminal states.")
-    require(outcomes, "Protocol has no terminal outcomes.")
+    require(bool(states), "Protocol has no nonterminal states.")
+    require(bool(outcomes), "Protocol has no terminal outcomes.")
     require(
         set(protocol["transitions"]) == states,
         "Protocol transition sources must exactly match nonterminal states.",
@@ -81,7 +86,7 @@ def validate_protocol():
     return protocol
 
 
-def collect_condition_facts(expression):
+def collect_condition_facts(expression: dict[str, Any]) -> set[str]:
     facts = set()
 
     if "fact" in expression:
@@ -96,7 +101,7 @@ def collect_condition_facts(expression):
     return facts
 
 
-def validate_transition_conditions(protocol):
+def validate_transition_conditions(protocol: dict[str, Any]) -> None:
     registry_path = ROOT / "protocol" / "conditions.json"
     schema_path = ROOT / "protocol" / "conditions.schema.json"
     validate_json_schema(registry_path, schema_path)
@@ -129,12 +134,12 @@ def validate_transition_conditions(protocol):
     )
 
 
-def validate_runtime_identity():
+def validate_runtime_identity() -> None:
     identity_schema = load_json(ROOT / "identity" / "identity-attestation.schema.json")
     jsonschema.Draft202012Validator.check_schema(identity_schema)
 
 
-def validate_evidence_provenance():
+def validate_evidence_provenance() -> None:
     evidence_schema = load_json(ROOT / "evidence" / "evidence-record.schema.json")
     policy_path = ROOT / "evidence" / "fact-provenance.json"
     policy_schema_path = ROOT / "evidence" / "fact-provenance.schema.json"
@@ -172,7 +177,7 @@ def validate_evidence_provenance():
             )
 
 
-def validate_privacy_registry():
+def validate_privacy_registry() -> dict[str, Any]:
     registry_path = ROOT / "privacy" / "sensitive-patterns.json"
     schema_path = ROOT / "privacy" / "sensitive-patterns.schema.json"
     validate_json_schema(registry_path, schema_path)
@@ -192,7 +197,7 @@ def validate_privacy_registry():
     return registry
 
 
-def validate_live_trial_harness():
+def validate_live_trial_harness() -> None:
     trial_schema_path = ROOT / "live_trials" / "trial.schema.json"
     adapter_output_schema_path = ROOT / "live_trials" / "adapter-output.schema.json"
     result_schema_path = ROOT / "live_trials" / "trial-result.schema.json"
@@ -237,7 +242,7 @@ def validate_live_trial_harness():
         )
 
     manifests = sorted((ROOT / "live_trials" / "manifests").glob("*.json"))
-    require(manifests, "No trial harness manifests found.")
+    require(bool(manifests), "No trial harness manifests found.")
 
     trial_schema = load_json(trial_schema_path)
     for path in manifests:
@@ -277,7 +282,7 @@ def validate_live_trial_harness():
         )
 
 
-def validate_specialists():
+def validate_specialists() -> dict[str, Any]:
     registry_path = ROOT / "specialists" / "registry.yaml"
     schema_path = ROOT / "specialists" / "registry.schema.json"
     validate_yaml_schema(registry_path, schema_path)
@@ -290,7 +295,7 @@ def validate_specialists():
     return registry
 
 
-def validate_playbooks():
+def validate_playbooks() -> dict[str, Any]:
     registry_path = ROOT / "playbooks" / "registry.yaml"
     schema_path = ROOT / "playbooks" / "registry.schema.json"
     validate_yaml_schema(registry_path, schema_path)
@@ -308,7 +313,7 @@ def validate_playbooks():
     return registry
 
 
-def validate_case_template(protocol):
+def validate_case_template(protocol: dict[str, Any]) -> None:
     case_path = ROOT / "templates" / "case-state.yaml"
     schema_path = ROOT / "templates" / "case-state.schema.json"
     validate_yaml_schema(case_path, schema_path)
@@ -343,7 +348,7 @@ def validate_case_template(protocol):
     )
 
 
-def declared_transition(protocol, source: str, target: str) -> bool:
+def declared_transition(protocol: dict[str, Any], source: str, target: str) -> bool:
     if source not in protocol["states"]:
         return False
 
@@ -362,7 +367,7 @@ def declared_transition(protocol, source: str, target: str) -> bool:
     return False
 
 
-def validate_evals(protocol, specialists):
+def validate_evals(protocol: dict[str, Any], specialists: dict[str, Any]) -> None:
     schema_path = ROOT / "evals" / "case.schema.json"
     schema = load_json(schema_path)
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -372,7 +377,7 @@ def validate_evals(protocol, specialists):
     known_states = set(protocol["states"]) | outcomes
 
     cases = sorted((ROOT / "evals" / "cases").glob("*.json"))
-    require(cases, "No assurance cases found.")
+    require(bool(cases), "No assurance cases found.")
 
     case_ids = set()
     for path in cases:
@@ -411,13 +416,13 @@ def validate_evals(protocol, specialists):
             )
 
 
-def validate_behavioral_runs():
+def validate_behavioral_runs() -> None:
     schema_path = ROOT / "evals" / "behavioral-run.schema.json"
     schema = load_json(schema_path)
     jsonschema.Draft202012Validator.check_schema(schema)
 
     runs = sorted((ROOT / "evals" / "runs").glob("*.json"))
-    require(runs, "No canonical behavioral assurance runs found.")
+    require(bool(runs), "No canonical behavioral assurance runs found.")
 
     run_ids = set()
     covered_cases = set()
@@ -453,7 +458,7 @@ def validate_behavioral_runs():
     )
 
 
-def validate_public_text():
+def validate_public_text() -> None:
     failures = []
     registry = validate_privacy_registry()
     excluded = {Path(path) for path in registry["excluded_paths"]}
@@ -517,7 +522,7 @@ def validate_public_text():
     )
 
 
-def main():
+def main() -> int:
     checks = []
 
     try:

@@ -9,12 +9,17 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
 import yaml
-from evaluate_behavioral_run import BehavioralFailure
-from evaluate_behavioral_run import evaluate as evaluate_behavioral_run
-from evaluate_evidence_provenance import ProvenanceFailure
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.evaluate_behavioral_run import BehavioralFailure
+from scripts.evaluate_behavioral_run import evaluate as evaluate_behavioral_run
+from scripts.evaluate_evidence_provenance import ProvenanceFailure
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ADAPTER_OUTPUT_BYTES = 2_000_000
@@ -24,26 +29,26 @@ class TrialFailure(Exception):
     pass
 
 
-def require(condition: bool, message: str):
+def require(condition: bool, message: str) -> None:
     if not condition:
         raise TrialFailure(message)
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def validate_json(instance, schema_path: Path):
+def validate_json(instance: object, schema_path: Path) -> None:
     schema = load_json(schema_path)
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(instance=instance, schema=schema)
 
 
-def find_case(case_id: str):
+def find_case(case_id: str) -> dict[str, Any]:
     for path in sorted((ROOT / "evals" / "cases").glob("*.json")):
         case = load_json(path)
         if case["case_id"] == case_id:
@@ -51,7 +56,7 @@ def find_case(case_id: str):
     raise TrialFailure(f"Unknown assurance case: {case_id}")
 
 
-def load_adapter_registry():
+def load_adapter_registry() -> dict[str, Any]:
     registry_path = ROOT / "live_trials" / "adapters" / "registry.json"
     registry = load_json(registry_path)
     validate_json(
@@ -74,7 +79,7 @@ def module_path(module_name: str) -> Path:
     return resolved
 
 
-def filtered_environment(adapter: dict, execution_mode: str):
+def filtered_environment(adapter: dict[str, Any], execution_mode: str) -> dict[str, str]:
     env = {
         "PYTHONPATH": str(ROOT),
         "PYTHONUNBUFFERED": "1",
@@ -90,7 +95,7 @@ def filtered_environment(adapter: dict, execution_mode: str):
     return env
 
 
-def validate_manifest(manifest: dict):
+def validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
     validate_json(
         manifest,
         ROOT / "live_trials" / "trial.schema.json",
@@ -104,10 +109,10 @@ def validate_manifest(manifest: dict):
 
 
 def enforce_adapter_policy(
-    manifest: dict,
-    adapter: dict,
+    manifest: dict[str, Any],
+    adapter: dict[str, Any],
     authorize_live: str | None,
-):
+) -> None:
     require(
         manifest["playbook"] in adapter["playbooks"],
         f"Adapter does not support playbook {manifest['playbook']}.",
@@ -131,7 +136,7 @@ def enforce_adapter_policy(
         )
 
 
-def enforce_budgets(usage: dict, budgets: dict):
+def enforce_budgets(usage: dict[str, Any], budgets: dict[str, Any]) -> None:
     require(
         usage["cost_usd"] <= budgets["max_cost_usd"],
         "Trial exceeded max_cost_usd.",
@@ -147,9 +152,9 @@ def enforce_budgets(usage: dict, budgets: dict):
 
 
 def execute_trial(
-    manifest: dict,
+    manifest: dict[str, Any],
     authorize_live: str | None = None,
-):
+) -> dict[str, Any]:
     validate_manifest(manifest)
 
     registry = load_adapter_registry()
@@ -165,7 +170,7 @@ def execute_trial(
         workspace = temp / "workspace"
         workspace.mkdir()
 
-        context = {
+        context: dict[str, object] = {
             "manifest": manifest,
             "workspace": str(workspace),
         }

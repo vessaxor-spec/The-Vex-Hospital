@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given, settings
@@ -18,7 +19,7 @@ from hypothesis import strategies as st
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_transition_policy import (  # noqa: E402 - sys.path setup above
+from scripts.evaluate_transition_policy import (  # noqa: E402 - sys.path setup above
     MissingFact,
     PolicyFailure,
     evaluate_transition,
@@ -123,7 +124,7 @@ def test_transition_policy_no_crash(source, target, facts):
                 (Path(__file__).resolve().parents[1] / "protocol" / "protocol.yaml").read_text()
             )
 
-            def declared_transition(protocol, source: str, target: str) -> bool:
+            def declared_transition(protocol: dict[str, Any], source: str, target: str) -> bool:
                 if source not in protocol["states"]:
                     return False
                 for transition in protocol["transitions"].get(source, []):

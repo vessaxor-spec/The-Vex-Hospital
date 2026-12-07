@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
 
@@ -22,15 +24,15 @@ class MissingFact(PolicyFailure):
         self.fact = fact
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def evaluate_expression(expression, facts):
+def evaluate_expression(expression: dict[str, Any], facts: Mapping[str, object]) -> bool:
     if "fact" in expression:
         fact = expression["fact"]
         if fact not in facts:
@@ -64,7 +66,7 @@ def evaluate_expression(expression, facts):
     raise PolicyFailure("Unknown condition expression.")
 
 
-def transition_conditions(protocol, source: str, target: str):
+def transition_conditions(protocol: dict[str, Any], source: str, target: str) -> list[str]:
     conditions = []
 
     if source in protocol["states"]:
@@ -83,7 +85,9 @@ def transition_conditions(protocol, source: str, target: str):
     return conditions
 
 
-def evaluate_transition(source: str, target: str, facts: dict):
+def evaluate_transition(
+    source: str, target: str, facts: Mapping[str, object]
+) -> tuple[bool, list[str]]:
     protocol = load_yaml(ROOT / "protocol" / "protocol.yaml")
     registry = load_json(ROOT / "protocol" / "conditions.json")
 
@@ -122,13 +126,13 @@ def evaluate_transition(source: str, target: str, facts: dict):
     return False, [condition_id for condition_id, _ in evaluated]
 
 
-def validate_fact_payload(facts):
+def validate_fact_payload(facts: object) -> dict[str, object]:
     if not isinstance(facts, dict):
         raise PolicyFailure("Facts payload must be a JSON object.")
-    return facts
+    return cast(dict[str, object], facts)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--from", dest="source", required=True)
     parser.add_argument("--to", dest="target", required=True)

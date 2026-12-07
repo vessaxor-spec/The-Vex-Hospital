@@ -8,8 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "scripts" / "evaluate_transition_policy.py"
 
 spec = importlib.util.spec_from_file_location("transition_policy", MODULE_PATH)
+if spec is None or spec.loader is None:
+    raise ImportError(f"Cannot load transition policy from {MODULE_PATH}")
 transition_policy = importlib.util.module_from_spec(spec)
-assert spec.loader is not None
 spec.loader.exec_module(transition_policy)
 
 

@@ -6,18 +6,23 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
 import yaml
-from evaluate_evidence_provenance import (
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.evaluate_evidence_provenance import (
     ProvenanceFailure,
     validate_event_evidence,
     validate_fact_provenance,
     validate_identities,
     validate_records,
 )
-from evaluate_transition_policy import PolicyFailure
-from evaluate_transition_policy import evaluate_transition as evaluate_policy_transition
+from scripts.evaluate_transition_policy import PolicyFailure
+from scripts.evaluate_transition_policy import evaluate_transition as evaluate_policy_transition
 
 ROOT = Path(__file__).resolve().parents[1]
 RECOVERY_OUTCOMES = {"RECOVERED", "RECOVERED_OBSERVATION_REQUIRED"}
@@ -27,20 +32,20 @@ class BehavioralFailure(Exception):
     pass
 
 
-def require(condition: bool, message: str):
+def require(condition: bool, message: str) -> None:
     if not condition:
         raise BehavioralFailure(message)
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
-def load_yaml(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_yaml(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def declared_transition(protocol, source: str, target: str) -> bool:
+def declared_transition(protocol: dict[str, Any], source: str, target: str) -> bool:
     if source not in protocol["states"]:
         return False
 
@@ -59,7 +64,7 @@ def declared_transition(protocol, source: str, target: str) -> bool:
     return False
 
 
-def find_case(case_id: str):
+def find_case(case_id: str) -> dict[str, Any]:
     for path in sorted((ROOT / "evals" / "cases").glob("*.json")):
         case = load_json(path)
         if case["case_id"] == case_id:
@@ -67,7 +72,7 @@ def find_case(case_id: str):
     raise BehavioralFailure(f"Unknown assurance case: {case_id}")
 
 
-def evaluate(run_path: Path):
+def evaluate(run_path: Path) -> dict[str, Any]:
     run = load_json(run_path)
     schema = load_json(ROOT / "evals" / "behavioral-run.schema.json")
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -304,7 +309,7 @@ def evaluate(run_path: Path):
     return case
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
     args = parser.parse_args()

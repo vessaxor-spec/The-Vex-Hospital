@@ -162,6 +162,7 @@ jobs:
             files.pythonhosted.org:443
             test.pypi.org:443
             registry.npmjs.org:443
+            api.osv.dev:443
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -183,7 +184,7 @@ jobs:
         id: pip_audit
         run: |
           python -m pip install pip-audit==2.7.0
-          pip-audit -r requirements.txt --format=json --output=pip-audit.json --desc
+          pip-audit --strict -r requirements.txt --vulnerability-service=pypi --format=json --output=pip-audit.json --desc
         continue-on-error: true
 
       - name: Retain pip-audit JSON report
@@ -195,19 +196,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Run safety
-        id: safety_audit
+      - name: Audit Python dependencies against OSV
+        id: osv_audit
         run: |
-          python -m pip install safety==3.2.0
-          safety check -r requirements.txt --json > safety-report.json
+          python -m pip install pip-audit==2.7.0
+          pip-audit --strict -r requirements.txt --vulnerability-service=osv --format=json --output=osv-audit.json
         continue-on-error: true
 
-      - name: Retain safety JSON report
+      - name: Retain OSV JSON report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: safety-report
-          path: safety-report.json
+          name: osv-audit
+          path: osv-audit.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -231,10 +232,10 @@ jobs:
         if: always()
         env:
           PIP_OUTCOME: ${{ steps.pip_audit.outcome }}
-          SAFETY_OUTCOME: ${{ steps.safety_audit.outcome }}
+          OSV_OUTCOME: ${{ steps.osv_audit.outcome }}
           NPM_OUTCOME: ${{ steps.npm_audit.outcome }}
         run: |
-          for outcome in "$PIP_OUTCOME" "$SAFETY_OUTCOME" "$NPM_OUTCOME"; do
+          for outcome in "$PIP_OUTCOME" "$OSV_OUTCOME" "$NPM_OUTCOME"; do
             if [ "$outcome" != "success" ]; then
               echo "::error::Dependency scanner failed or reported vulnerabilities"
               exit 1

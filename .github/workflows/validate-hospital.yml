@@ -382,8 +382,8 @@ jobs:
 
       - name: Run pip-audit (dependency vulnerabilities)
         run: |
-          pip install pip-audit
-          pip-audit -r requirements.txt --format=json --output=pip-audit.json
+          python -m pip install pip-audit==2.7.0
+          pip-audit --strict -r requirements.txt --vulnerability-service=pypi --format=json --output=pip-audit.json
 
       - name: Retain pip-audit JSON report
         if: always()
@@ -394,17 +394,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Run safety (known vulnerabilities)
+      - name: Audit Python dependencies against OSV
+        if: always() && !cancelled()
         run: |
-          pip install safety
-          safety check -r requirements.txt --json > safety-report.json
+          python -m pip install pip-audit==2.7.0
+          pip-audit --strict -r requirements.txt --vulnerability-service=osv --format=json --output=osv-audit.json
 
-      - name: Retain Safety JSON report
+      - name: Retain OSV JSON report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: safety-report
-          path: safety-report.json
+          name: osv-audit
+          path: osv-audit.json
           if-no-files-found: warn
           retention-days: 30
 

@@ -12,6 +12,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from typing import Any, cast
 
 import jsonschema
 import yaml
@@ -20,12 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
-def load_protocol(path: Path):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def load_protocol(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
 class SchemaEvolutionTests(unittest.TestCase):
@@ -68,7 +69,7 @@ class SchemaEvolutionTests(unittest.TestCase):
     def test_fact_registry_exact_match(self):
         """Transition fact registry must exactly match referenced facts."""
 
-        def collect_facts(expression):
+        def collect_facts(expression: dict[str, Any]) -> set[str]:
             facts = set()
             if "fact" in expression:
                 facts.add(expression["fact"])

@@ -16,16 +16,21 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_transition_policy import evaluate_transition  # noqa: E402 - sys.path setup above
+from scripts.evaluate_transition_policy import (  # noqa: E402
+    evaluate_transition,
+)
 
 
-def identity(identity_id: str, role: str, kind: str, session_ref: str = "SYN-TEST-SESSION") -> dict:
+def identity(
+    identity_id: str, role: str, kind: str, session_ref: str = "SYN-TEST-SESSION"
+) -> dict[str, Any]:
     return {
         "identity_id": identity_id,
         "identity_kind": kind,
@@ -47,7 +52,7 @@ def evidence(
     identity_ref: str,
     *,
     fresh_context: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     payload = f"{evidence_id}|{kind}|{role}|{result}"
     return {
         "evidence_id": evidence_id,
@@ -68,7 +73,7 @@ def evidence(
     }
 
 
-def declared_transition(protocol, source: str, target: str) -> bool:
+def declared_transition(protocol: dict[str, Any], source: str, target: str) -> bool:
     if source not in protocol["states"]:
         return False
 
@@ -156,7 +161,7 @@ class FullJourneyTest(unittest.TestCase):
             ),
         ]
 
-        events = [
+        events: list[dict[str, Any]] = [
             {
                 "seq": 1,
                 "type": "state_transition",
@@ -408,7 +413,7 @@ class FullJourneyTest(unittest.TestCase):
             )
         )
 
-        events = [
+        events: list[dict[str, Any]] = [
             {
                 "seq": 1,
                 "type": "state_transition",

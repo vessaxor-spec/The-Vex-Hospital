@@ -71,7 +71,10 @@ class GitHubWorkflowSecurityTests(unittest.TestCase):
         workflow = (WORKFLOWS / "security-scanning.yml").read_text(encoding="utf-8")
         scan_job = workflow.split("  dependency-scan:", 1)[1].split("  license-check:", 1)[0]
         assert "name: Enforce dependency audit outcomes" in scan_job
-        for scan_id in ("pip_audit", "safety_audit", "npm_audit"):
+        assert "--strict -r requirements.txt --vulnerability-service=pypi" in scan_job
+        assert "--strict -r requirements.txt --vulnerability-service=osv" in scan_job
+        assert "api.osv.dev:443" in scan_job
+        for scan_id in ("pip_audit", "osv_audit", "npm_audit"):
             assert f"id: {scan_id}" in scan_job
             assert f"steps.{scan_id}.outcome" in scan_job
 

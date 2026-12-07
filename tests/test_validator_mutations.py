@@ -26,7 +26,7 @@ class HospitalMutationTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_validator(self):
+    def run_validator(self) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(self.work / "scripts" / "validate_hospital.py")],
             cwd=self.work,
@@ -35,7 +35,7 @@ class HospitalMutationTests(unittest.TestCase):
             check=False,
         )
 
-    def assert_validator_fails(self, expected_fragment: str | None = None):
+    def assert_validator_fails(self, expected_fragment: str | None = None) -> None:
         result = self.run_validator()
         self.assertNotEqual(
             result.returncode,
